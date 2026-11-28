@@ -65,8 +65,27 @@ class AutoPullChecks(unittest.TestCase):
 
     def test_mac_lookup_failure_falls_back_to_hostname(self):
         auto_pull.run('phone.local', Path('/key'), private=self.private, is_home=lambda host: True,
-                      pull=self.pull(), gateway=lambda: '10.0.0.1', mac='aa:bb', find=lambda mac, port: None)
+                      pull=self.pull(), gateway=lambda: '10.0.0.1', mac='aa:bb', find=lambda mac, port: None, scan=lambda host, key: None)
         self.assertEqual(self.calls, [['--host', 'phone.local', '--key', '/key']])
+
+    def test_hidden_arp_falls_back_to_key_checked_scan(self):
+        auto_pull.run('phone.local', Path('/key'), private=self.private, is_home=lambda host: True,
+                      pull=self.pull(), gateway=lambda: '10.0.0.1', mac='aa:bb', find=lambda mac, port: None,
+                      scan=lambda host, key: '192.168.1.57')
+        self.assertEqual(self.calls, [['--host', '192.168.1.57', '--key', '/key', '--host-key-alias', 'phone.local']])
+
+    def test_key_scan_accepts_only_the_host_whose_ssh_key_matches(self):
+        import ipaddress
+        from types import SimpleNamespace
+        checked = []
+        def run(cmd, **kw):
+            checked.append(cmd[-2])
+            return SimpleNamespace(returncode=0 if cmd[-2] == 'root@10.0.0.3' else 255)
+        ip = auto_pull.key_scan('phone.local', Path('/key'), network=lambda: ipaddress.ip_network('10.0.0.0/29'),
+                                probe=lambda ip, port: ip in ('10.0.0.2', '10.0.0.3'), run=run)
+        self.assertEqual(ip, '10.0.0.3')
+        self.assertEqual(checked, ['root@10.0.0.2', 'root@10.0.0.3'])
+        self.assertIsNone(auto_pull.key_scan('h', Path('/k'), network=lambda: None))
 
     def test_failed_transfer_is_reported(self):
         self.assertEqual(self.run_pull(code=1), 1)
