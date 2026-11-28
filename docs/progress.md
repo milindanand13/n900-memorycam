@@ -170,3 +170,6 @@ The guest build was subsequently deployed, and the owner explicitly approved pub
 - Repeated the same-event test on 1,444 photos (1,095 queries) for CLIP ViT-B/32, CLIP ViT-L/14 and SigLIP base. Top-five hit rates 0.28, 0.28 and 0.27 with overlapping 95% intervals; a paired bootstrap found no gap bigger than luck. CLIP ViT-B/32 stays (fastest).
 - All models scored far lower than on 205 photos (0.6 to 0.7): a bigger library has more look-alikes, so small-library numbers flatter every model. Next: judge 40 blind disagreement rows by eye.
 - The 14 N900 photos dated 2012 are real Cape Town photos from before this N900's current use, not clock errors. They stay excluded; the date and season score stays off.
+
+## November 28: phone launcher print fix
+- The N900 "Print photo" app failed at home with "print failed" while the same script over SSH worked. The saved-printer-address file on the phone was root-owned, so the app (running as `user`) could not save the new address after the printer changed networks. Ownership fixed; the save is now non-fatal. The launcher printed a slip on paper afterwards. Details in `n900/direct-print/README.md`.
