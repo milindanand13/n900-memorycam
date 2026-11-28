@@ -86,7 +86,10 @@ def printer_ip():
     else:
         ip = scan()
     if ip and ip != cached:
-        open(IPFILE, "w").write(ip)
+        try:
+            open(IPFILE, "w").write(ip)
+        except IOError:  # a root-owned cache file must not stop a print; the next run just searches again
+            pass
     return ip
 
 def newest():  # by filename (YYYYMMDD_NNN.jpg), because the phone clock was wrong early on
