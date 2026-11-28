@@ -21,6 +21,7 @@ Exit codes: 0 done (or phone not home by default), 1 transfer failed,
 """
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import fcntl
 from datetime import datetime, timezone
 from pathlib import Path
@@ -59,6 +60,28 @@ def mac_gateway():
     return next((line.split(":", 1)[1].strip() for line in out.splitlines() if "gateway:" in line), "none")
 
 
+def key_scan(host, key, network=lan_find.local_network, probe=lan_find.knock, run=subprocess.run):
+    """IP on this network whose SSH key matches the phone's saved key under host, or None.
+
+    Fallback for when macOS hides the ARP table from this Python (Local Network privacy) and
+    the phone's hostname does not resolve, so the MAC lookup cannot see the phone."""
+    net = network()
+    if net is None or net.num_addresses > 1024:
+        return None
+    hosts = [str(ip) for ip in net.hosts()]
+    with ThreadPoolExecutor(64) as pool:
+        open_ssh = [ip for ip, ok in zip(hosts, pool.map(lambda ip: probe(ip, 22), hosts)) if ok]
+    for ip in open_ssh:
+        check = run(["ssh", "-i", str(key), "-o", "IdentitiesOnly=yes", "-o", "BatchMode=yes",
+                     "-o", "ConnectTimeout=5", "-o", "HostKeyAlias=" + host,
+                     "-o", "StrictHostKeyChecking=yes", "-o", "HostKeyAlgorithms=+ssh-rsa",
+                     "-o", "PubkeyAcceptedKeyTypes=+ssh-rsa", "root@" + ip, "true"],
+                    capture_output=True, timeout=20)
+        if check.returncode == 0:
+            return ip
+    return None
+
+
 def log_line(log, text):
     stamp = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     with log.open("a") as stream:
@@ -66,7 +89,7 @@ def log_line(log, text):
 
 
 def run(host, key, private=transfer.PRIVATE, is_home=phone_is_home, pull=transfer.main,
-        gateway=mac_gateway, mac=None, find=lan_find.find, strict=False):
+        gateway=mac_gateway, mac=None, find=lan_find.find, scan=key_scan, strict=False):
     private.mkdir(parents=True, exist_ok=True)
     log = private / "auto-pull.log"
     with (private / "auto-pull.lock").open("w") as lock:
@@ -75,7 +98,7 @@ def run(host, key, private=transfer.PRIVATE, is_home=phone_is_home, pull=transfe
         except OSError:
             log_line(log, "skipped: another run is active")
             return 2
-        address = (find(mac, 22) if mac else None) or host
+        address = (mac and (find(mac, 22) or scan(host, key))) or host
         if not is_home(address):
             log_line(log, "phone not home (mac gateway {})".format(gateway()))
             return 3 if strict else 0
