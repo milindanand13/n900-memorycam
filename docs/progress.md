@@ -173,3 +173,6 @@ The guest build was subsequently deployed, and the owner explicitly approved pub
 
 ## November 28: phone launcher print fix
 - The N900 "Print photo" app failed at home with "print failed" while the same script over SSH worked. The saved-printer-address file on the phone was root-owned, so the app (running as `user`) could not save the new address after the printer changed networks. Ownership fixed; the save is now non-fatal. The launcher printed a slip on paper afterwards. Details in `n900/direct-print/README.md`.
+
+## November 29: auto-pull retries a missed lookup
+- At home the scheduled auto-pull logged "phone not home" on every other run (Nov 29, 17:57 to 18:06 UTC) while the phone answered SSH. macOS hides the ARP table from the job's Python, so each run relied on one SSH-key scan; a miss fell back to a hostname the home router never resolves. The lookup now tries 3 times, 10 s apart, before giving up, and the log says "after 3 network lookups". 3 new tests fail on the old code; 85 repository tests pass. One live run logged `transfer ok`, then 17 of 17 scheduled runs over 40 minutes did too (runs had also been clean for 15 minutes before the change, so this does not prove the fix). The cause of the single misses is unknown (the phone answered in under 1 s in 45 probes); long blocks of misses may be real absences or the open Wi-Fi dropout.

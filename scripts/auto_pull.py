@@ -89,7 +89,8 @@ def log_line(log, text):
 
 
 def run(host, key, private=transfer.PRIVATE, is_home=phone_is_home, pull=transfer.main,
-        gateway=mac_gateway, mac=None, find=lan_find.find, scan=key_scan, strict=False):
+        gateway=mac_gateway, mac=None, find=lan_find.find, scan=key_scan, strict=False,
+        attempts=3, pause=10, sleep=time.sleep):
     private.mkdir(parents=True, exist_ok=True)
     log = private / "auto-pull.log"
     with (private / "auto-pull.lock").open("w") as lock:
@@ -98,9 +99,19 @@ def run(host, key, private=transfer.PRIVATE, is_home=phone_is_home, pull=transfe
         except OSError:
             log_line(log, "skipped: another run is active")
             return 2
-        address = (mac and (find(mac, 22) or scan(host, key))) or host
+        # One lookup missed a phone that was home every other run (Nov 29), so retry
+        # before falling back to the hostname, which many routers never resolve.
+        address = None
+        for attempt in range(attempts if mac else 0):
+            if attempt:
+                sleep(pause)
+            address = find(mac, 22) or scan(host, key)
+            if address:
+                break
+        address = address or host
         if not is_home(address):
-            log_line(log, "phone not home (mac gateway {})".format(gateway()))
+            missed = " after {} network lookups".format(attempts) if mac else ""
+            log_line(log, "phone not home{} (mac gateway {})".format(missed, gateway()))
             return 3 if strict else 0
         extra = ["--host-key-alias", host] if address != host else []
         try:

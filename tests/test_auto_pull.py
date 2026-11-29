@@ -65,8 +65,26 @@ class AutoPullChecks(unittest.TestCase):
 
     def test_mac_lookup_failure_falls_back_to_hostname(self):
         auto_pull.run('phone.local', Path('/key'), private=self.private, is_home=lambda host: True,
-                      pull=self.pull(), gateway=lambda: '10.0.0.1', mac='aa:bb', find=lambda mac, port: None, scan=lambda host, key: None)
+                      pull=self.pull(), gateway=lambda: '10.0.0.1', mac='aa:bb', find=lambda mac, port: None,
+                      scan=lambda host, key: None, sleep=lambda s: None)
         self.assertEqual(self.calls, [['--host', 'phone.local', '--key', '/key']])
+
+    def test_a_missed_lookup_is_retried_before_giving_up(self):
+        answers, pauses = [None, '10.0.0.7'], []
+        auto_pull.run('phone.local', Path('/key'), private=self.private, is_home=lambda host: host == '10.0.0.7',
+                      pull=self.pull(), gateway=lambda: '10.0.0.1', mac='aa:bb', find=lambda mac, port: None,
+                      scan=lambda host, key: answers.pop(0), sleep=pauses.append)
+        self.assertEqual(pauses, [10])
+        self.assertEqual(self.calls, [['--host', '10.0.0.7', '--key', '/key', '--host-key-alias', 'phone.local']])
+
+    def test_phone_away_is_logged_after_every_lookup_tried(self):
+        lookups = []
+        auto_pull.run('phone.local', Path('/key'), private=self.private, is_home=lambda host: False,
+                      pull=self.pull(), gateway=lambda: '10.0.0.1', mac='aa:bb', find=lambda mac, port: None,
+                      scan=lambda host, key: lookups.append(host), sleep=lambda s: None)
+        self.assertEqual(len(lookups), 3)
+        self.assertEqual(self.calls, [])
+        self.assertTrue(self.last_log().endswith('phone not home after 3 network lookups (mac gateway 10.0.0.1)'))
 
     def test_hidden_arp_falls_back_to_key_checked_scan(self):
         auto_pull.run('phone.local', Path('/key'), private=self.private, is_home=lambda host: True,
