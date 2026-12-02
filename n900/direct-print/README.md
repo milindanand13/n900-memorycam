@@ -3,16 +3,15 @@
 One tap on the phone prints its newest photo on the Volcora V-WLPR5. The Mac is not involved.
 
 - `print_latest.py`: Python 2.5 + PIL 1.1.6 (both already on the phone). Picks the newest `*.jpg` in `/home/user/MyDocs/DCIM` by filename, applies the same settings as the Mac print script (576 dots, gamma 0.8, contrast 1.2, sharpen 50, Floyd-Steinberg, density 8, raw partial cut), and sends raw ESC/POS to port 9100. It waits for the previous job to finish before starting, and ignores a second tap while one is printing.
-- `memorycam-print.desktop`: launcher "Print photo" (newest photo).
-- `print_pick.py` + `memorycam-pick.desktop`: launcher "Print photo (choose)". Shows a thumbnail grid of the camera folder (newest first, fills in over about 20 s), tap a photo, confirm Yes, it prints.
+- `print_pick.py` + `memorycam-pick.desktop`: the one launcher, "Print photo". Shows a thumbnail grid of the camera folder (newest first, fills in over about 20 s), tap a photo, confirm Yes, it prints.
 - `check_bytes.py`: Mac-side check that decodes a job's bytes back to a PNG and compares with the Mac printer's output.
 
 ## Install (on the phone, one time)
 ```sh
 scp print_latest.py print_pick.py root@PHONE:/home/user/memorycam/      # make the folder first: ssh root@PHONE mkdir -p /home/user/memorycam
-scp memorycam-print.desktop memorycam-pick.desktop root@PHONE:/usr/share/applications/hildon/
+scp memorycam-pick.desktop root@PHONE:/usr/share/applications/hildon/
 ```
-Then the "Print photo" and "Print photo (choose)" icons appear in the phone's application menu (it can be dragged to the desktop).
+Then the "Print photo" icon appears in the phone's application menu (it can be dragged to the desktop).
 
 ## If the printer's address changes
 Nothing to edit. The script tries the last address that worked, and if that does not answer it searches the phone's own Wi-Fi network for a device listening on port 9100 (a few seconds; a hotspot has only 14 addresses). The address found is remembered in `/home/user/.memorycam-printer-ip`. That file must belong to the normal user (`user`), not root; if it is root-owned the save fails (since Nov 28 this is ignored and the next print just searches again). `print_latest.py --find` prints it without printing. If two devices listen on 9100 the lowest address wins. If nothing is found the phone shows "printer not found". The printer itself must have joined the same Wi-Fi as the phone (one-time setup per network).
@@ -37,6 +36,6 @@ The printer remembers only one network. Joining a new one makes it forget the ol
 - Picking the right printer (Nov 4, night): if `/home/user/.memorycam-printer-mac` on the phone holds the printer's Wi-Fi hardware (MAC) address, the script only accepts an address whose hardware address matches (cached, default and searched addresses alike), so another device on port 9100 cannot win. Without that file, or with no match, the lowest address answering on 9100 wins as before. Tested on the hotspot: right match, wrong-address fallback, and a stale cached address (recovered in about 7 s). Not yet tested on the home network next to the other network printer.
 - Phone has Python 2.5.4 and PIL 1.1.6. Dry run of the script on the phone (about 4 s, no network): the bytes decode to a 576 x 766 image, the same size and orientation as the Mac version, average tone within about 1 of 255, same look by eye (about 13% of dots differ, which is dither noise).
 - Milind confirmed a real slip printed from the launcher, and that the thumbnail picker works (Nov 4). Whether the Mac was fully off was not checked.
-- No AI picks the photo here: "Print photo" prints the newest filename.
+- No AI picks the photo here: you choose it from the camera grid. (Until Dec 2 a second launcher printed the newest photo; Milind asked for one button.)
 - Nov 28, 2026: the launcher app showed "print failed" after the printer moved from the school Wi-Fi to home, while the same script run over SSH as root worked. Cause: `/home/user/.memorycam-printer-ip` was owned by root (written during an SSH session), so saving the new address raised `IOError: Permission denied` in the app, which runs as `user`. Fixed by `chown user:users` on the file, and the save is now wrapped in `try/except IOError`. Checked as `user` with a stale cached address and a root-owned file: found the printer, exit 0, nothing printed. After the ownership fix the launcher printed a slip (confirmed on paper).
 - Lesson: after writing any file on the phone over SSH as root, `chown` it to `user` if the launcher apps read or write it.
