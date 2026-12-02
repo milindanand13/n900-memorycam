@@ -1,6 +1,6 @@
 #!/usr/bin/python
 # Print the newest N900 photo straight to the Volcora V-WLPR5 (raw ESC/POS, TCP 9100). No Mac needed.
-# Python 2.5 + PIL 1.1.6 only (what Maemo ships). Same look as Claude/print_slip.py:
+# Python 2.5 + PIL 1.1.6 only (what Maemo ships). Same look as the Mac print script:
 # 576 dots, gamma 0.8, contrast 1.2, sharpen 50, Floyd-Steinberg, density 8, raw partial cut.
 # Usage: print_latest.py [photo.jpg] [--dry out.bin] | --find   (--dry writes the bytes to a file, --find only looks for the printer)
 import os, re, sys, time, socket, threading

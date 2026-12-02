@@ -89,8 +89,8 @@ class AutoPullChecks(unittest.TestCase):
     def test_hidden_arp_falls_back_to_key_checked_scan(self):
         auto_pull.run('phone.local', Path('/key'), private=self.private, is_home=lambda host: True,
                       pull=self.pull(), gateway=lambda: '10.0.0.1', mac='aa:bb', find=lambda mac, port: None,
-                      scan=lambda host, key: '192.168.1.57')
-        self.assertEqual(self.calls, [['--host', '192.168.1.57', '--key', '/key', '--host-key-alias', 'phone.local']])
+                      scan=lambda host, key: '10.0.0.57')
+        self.assertEqual(self.calls, [['--host', '10.0.0.57', '--key', '/key', '--host-key-alias', 'phone.local']])
 
     def test_key_scan_accepts_only_the_host_whose_ssh_key_matches(self):
         import ipaddress
