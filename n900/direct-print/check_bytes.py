@@ -1,6 +1,6 @@
 # Mac-side check: decode the ESC/POS bytes made by print_latest.py back into a PNG, and optionally
 # compare with the Mac printer's output. Usage: python check_bytes.py job.bin out.png [photo.jpg]
-# (the comparison needs Claude/print_slip.py and Pillow; it prints the share of differing dots)
+# (the comparison needs the private Mac print script (print_slip.py) and Pillow; it prints the share of differing dots)
 import sys
 from PIL import Image
 d = open(sys.argv[1], "rb").read()
