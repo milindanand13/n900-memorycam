@@ -60,26 +60,7 @@ def mac_gateway():
     return next((line.split(":", 1)[1].strip() for line in out.splitlines() if "gateway:" in line), "none")
 
 
-def key_scan(host, key, network=lan_find.local_network, probe=lan_find.knock, run=subprocess.run):
-    """IP on this network whose SSH key matches the phone's saved key under host, or None.
-
-    Fallback for when macOS hides the ARP table from this Python (Local Network privacy) and
-    the phone's hostname does not resolve, so the MAC lookup cannot see the phone."""
-    net = network()
-    if net is None or net.num_addresses > 1024:
-        return None
-    hosts = [str(ip) for ip in net.hosts()]
-    with ThreadPoolExecutor(64) as pool:
-        open_ssh = [ip for ip, ok in zip(hosts, pool.map(lambda ip: probe(ip, 22), hosts)) if ok]
-    for ip in open_ssh:
-        check = run(["ssh", "-i", str(key), "-o", "IdentitiesOnly=yes", "-o", "BatchMode=yes",
-                     "-o", "ConnectTimeout=5", "-o", "HostKeyAlias=" + host,
-                     "-o", "StrictHostKeyChecking=yes", "-o", "HostKeyAlgorithms=+ssh-rsa",
-                     "-o", "PubkeyAcceptedKeyTypes=+ssh-rsa", "root@" + ip, "true"],
-                    capture_output=True, timeout=20)
-        if check.returncode == 0:
-            return ip
-    return None
+key_scan = lan_find.key_scan  # shared with the print desk
 
 
 def log_line(log, text):

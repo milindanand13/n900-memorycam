@@ -48,6 +48,28 @@ def knock(ip, port, timeout=0.7):
         return False
 
 
+def key_scan(host, key, network=local_network, probe=knock, run=subprocess.run):
+    """IP on this network whose SSH key matches the phone's saved key under host, or None.
+
+    Fallback for when macOS hides the ARP table from this Python (Local Network privacy) and
+    the phone's hostname does not resolve, so the MAC lookup cannot see the phone."""
+    net = network()
+    if net is None or net.num_addresses > 1024:
+        return None
+    hosts = [str(ip) for ip in net.hosts()]
+    with ThreadPoolExecutor(64) as pool:
+        open_ssh = [ip for ip, ok in zip(hosts, pool.map(lambda ip: probe(ip, 22), hosts)) if ok]
+    for ip in open_ssh:
+        check = run(["ssh", "-i", str(key), "-o", "IdentitiesOnly=yes", "-o", "BatchMode=yes",
+                     "-o", "ConnectTimeout=5", "-o", "HostKeyAlias=" + host,
+                     "-o", "StrictHostKeyChecking=yes", "-o", "HostKeyAlgorithms=+ssh-rsa",
+                     "-o", "PubkeyAcceptedKeyTypes=+ssh-rsa", "root@" + ip, "true"],
+                    capture_output=True, timeout=20)
+        if check.returncode == 0:
+            return ip
+    return None
+
+
 def find(mac, port, limit=1024, table=arp_table, network=local_network, probe=knock):
     """IP of the device with this MAC that answers on port, or None."""
     mac = norm(mac)
