@@ -1,6 +1,6 @@
 #!/usr/bin/python
 # Thumbnail grid of the camera folder (newest first). Tap a photo, confirm, and it prints (same path as print_latest.py).
-import os, sys
+import os, sys, md5
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gtk, gobject, hildon, Image
 import print_latest
@@ -9,8 +9,14 @@ T = 150  # thumbnail size in pixels
 names = sorted([n for n in os.listdir(print_latest.DCIM) if n.lower().endswith(".jpg")], reverse=True)
 chosen = []
 
-def thumb(name):  # PIL decodes the JPEG at 1/8 size, so this is fast on the phone
-    im = Image.open(os.path.join(print_latest.DCIM, name))
+def thumb(name):
+    path = os.path.join(print_latest.DCIM, name)
+    # The phone's gallery already keeps a 124 px square, upright copy of each photo: ~5 ms vs ~200 ms to decode the photo.
+    try:
+        return gtk.gdk.pixbuf_new_from_file_at_size("/home/user/.thumbnails/cropped/%s.jpeg" % md5.new("file://" + path).hexdigest(), T, T)
+    except Exception:
+        pass
+    im = Image.open(path)  # no gallery copy yet: decode the photo at 1/8 size
     try:
         orient = im._getexif().get(274, 1)
     except Exception:
@@ -69,4 +75,7 @@ win.show_all()
 gobject.idle_add(load_next)
 gtk.main()
 if chosen:
+    win.hide()  # otherwise the frozen grid stays on screen for the ~20 s the print takes
+    while gtk.events_pending():
+        gtk.main_iteration()
     print_latest.main(["print_latest.py", chosen[0]])
