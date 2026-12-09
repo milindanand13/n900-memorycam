@@ -62,3 +62,11 @@ Milind defined three parts: the daily pair, the private owner desk, and a public
 
 - The N900 "Print photo" grid stuttered for close to a minute: it decoded every photo (about 200 ms each on the phone) to make its thumbnail. It now loads the gallery's own small copies with GTK's image loader: all 264 thumbnails in 2.1 s on the phone. A photo without a gallery copy still uses the old decode (tested, about 200 ms). Rotated photos were checked to show upright. The grid now hides while the photo prints.
 - Observed on the phone: the new picker opened for 8 s with no errors. Not yet checked: scrolling by hand and a real print from this version.
+
+## December 9: does the camera change the pick?
+
+- 26 scenes Milind shot on both the N900 and his iPhone (owner-confirmed pairs; 14 with an iPhone photo, 12 with a frame from an iPhone video) went through the live nightly code: the `daily_choice.py` scene score and the archive match, CLIP ViT-B/32. Same-day photos and near copies were left out of the matches. Nothing was printed.
+- 14 photo pairs: the N900 scored lower in 8, median difference -0.002, so no steady penalty. Single scenes moved by up to 0.04; on a real day the top two photos are 0.003 to 0.004 apart, so the camera alone can change the pick. The archive match was the same for both cameras in 6 of 14. The one very dark N900 shot lost the most.
+- 12 video-frame pairs: the N900 scored higher in 11 and shared the match in 1. Weak evidence: a video frame is not a photo.
+- Side finding: every match came from the larger personal library, never the curated 205-photo archive, and some were only days old.
+- Limits: small sample (11 N900 photos, pairs share photos), one model, matches not judged by eye.

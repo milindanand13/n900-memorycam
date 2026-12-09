@@ -14,6 +14,7 @@ Built for *Small Linux Devices, Large Language Models* (Parsons, Fall 2026). Fin
 | Guest site | milindanand.com/memory-cam. Guests send a note or photo to the printer; its code is not in this repository |
 | Exhibition | 20 pairs (40 slips) printed Dec 1 for the final show; guest and owner printing both confirmed on paper |
 | Matching | CLIP ViT-B/32 stays. CLIP ViT-L/14 and SigLIP base were no better on 1,444 photos |
+| Camera test | Same scene shot on the N900 and an iPhone (14 pairs): no steady score penalty for the N900, but the archive match changed in 8 of 14 (Dec 9) |
 
 Limits: the Mac must be awake and logged in; N900 reachability stands in for "I am home" and is not person detection; the picks are judged by eye, not benchmarked. A high CLIP score means two images look alike, not that the pair means anything. History: [docs/progress.md](docs/progress.md).
 
