@@ -3,7 +3,7 @@
 One tap on the phone prints its newest photo on the Volcora V-WLPR5. The Mac is not involved.
 
 - `print_latest.py`: Python 2.5 + PIL 1.1.6 (both already on the phone). Picks the newest `*.jpg` in `/home/user/MyDocs/DCIM` by filename, applies the same settings as the Mac print script (576 dots, gamma 0.8, contrast 1.2, sharpen 50, Floyd-Steinberg, density 8, raw partial cut), and sends raw ESC/POS to port 9100. It waits for the previous job to finish before starting, and ignores a second tap while one is printing.
-- `print_pick.py` + `memorycam-pick.desktop`: the one launcher, "Print photo". Shows a thumbnail grid of the camera folder (newest first, fills in over about 20 s), tap a photo, confirm Yes, it prints.
+- `print_pick.py` + `memorycam-pick.desktop`: the one launcher, "Print photo". Shows a thumbnail grid of the camera folder (newest first), tap a photo, confirm Yes, it prints. Thumbnails come from the phone gallery's own copies in `/home/user/.thumbnails/cropped/` (all 264 in about 2 s on Dec 9; decoding each photo took about 200 ms and made the grid stutter for close to a minute); a photo without one falls back to decoding. The grid hides while the photo prints.
 - `check_bytes.py`: Mac-side check that decodes a job's bytes back to a PNG and compares with the Mac printer's output.
 
 ## Install (on the phone, one time)

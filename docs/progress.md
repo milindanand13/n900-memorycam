@@ -57,3 +57,8 @@ Milind defined three parts: the daily pair, the private owner desk, and a public
 - Nov 29: auto-pull logged "phone not home" on every other run while the phone answered SSH. The lookup now tries 3 times, 10 s apart, before giving up (PR #9). 3 new tests fail on the old code; 85 repository tests pass. One live run logged `transfer ok`, then 17 of 17 scheduled runs over 40 minutes did too. The cause of the single misses is unknown.
 - Nov 30: camera click sounds were silenced on the phone by a script that is not in this repository yet.
 - Dec 1: fixed by falling back to the SSH-key scan, now shared in `scripts/lan_find.py` (PR #10, merged Dec 2). A daily pair fired at 21:03. 20 exhibition pairs (40 slips) were printed for the final show; guest printing and owner printing were both confirmed on paper.
+
+## December 9: faster photo picker on the phone
+
+- The N900 "Print photo" grid stuttered for close to a minute: it decoded every photo (about 200 ms each on the phone) to make its thumbnail. It now loads the gallery's own small copies with GTK's image loader: all 264 thumbnails in 2.1 s on the phone. A photo without a gallery copy still uses the old decode (tested, about 200 ms). Rotated photos were checked to show upright. The grid now hides while the photo prints.
+- Observed on the phone: the new picker opened for 8 s with no errors. Not yet checked: scrolling by hand and a real print from this version.
