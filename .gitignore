@@ -7,3 +7,6 @@
 
 # Python
 __pycache__/
+# Secrets never go in the repo
+.env*
+!.env.example
