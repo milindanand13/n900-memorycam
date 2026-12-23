@@ -353,7 +353,11 @@ def main(argv=None):
         print("{} already present; {} to copy.".format(len(sources) - len(pending), len(pending)), flush=True)
         date_warnings = []
         failed = []
+        lost = False
         for source, expected in sources:
+            if lost and expected not in local_by_checksum:
+                failed.append({"phone_path": source, "md5": expected, "error": "not attempted: phone connection lost"})
+                continue
             try:
                 if expected in local_by_checksum:
                     destination = local_by_checksum[expected]
@@ -390,6 +394,8 @@ def main(argv=None):
             except (OSError, ValueError, subprocess.SubprocessError) as error:
                 failed.append({"phone_path": source, "md5": expected, "error": str(error)})
                 print("Failed: {}: {}".format(source, error), file=sys.stderr)
+                # 255 is ssh's own failure; every further copy would only wait for the same timeout.
+                lost = isinstance(error, subprocess.TimeoutExpired) or getattr(error, "returncode", None) == 255
         receipt["complete"] = not failed
         if failed:
             receipt["failed"] = failed

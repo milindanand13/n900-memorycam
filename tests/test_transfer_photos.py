@@ -296,8 +296,8 @@ class RunChecks(unittest.TestCase):
 
         def middle_fails(argv, **kwargs):
             if 'stdout' in kwargs and names[1] in argv[-1]:
-                kwargs['stdout'].write(JPEG)  # partial download, then the connection fails
-                raise subprocess.CalledProcessError(255, argv)
+                kwargs['stdout'].write(JPEG)  # partial download, then `cat` fails on the phone
+                raise subprocess.CalledProcessError(1, argv)
             return phone(argv, **kwargs)
 
         with redirect_stderr(io.StringIO()):
@@ -307,6 +307,26 @@ class RunChecks(unittest.TestCase):
         self.assertFalse(receipt['complete'])
         self.assertEqual([p['phone_path'] for p in receipt['photos']], [names[0], names[2]])
         self.assertEqual([p['phone_path'] for p in receipt['failed']], [names[1]])
+
+    def test_lost_connection_stops_further_copies(self):
+        names = ['20261023_001.jpg', '20261023_002.jpg', '20261023_003.jpg']
+        phone = FakePhone({name: JPEG + name.encode() for name in names})
+        attempted = []
+
+        def drops_on_middle(argv, **kwargs):
+            if 'stdout' in kwargs:
+                attempted.append(argv[-1].split('/')[-1].strip("'"))
+                if names[1] in argv[-1]:
+                    raise subprocess.CalledProcessError(255, argv)
+            return phone(argv, **kwargs)
+
+        with redirect_stderr(io.StringIO()):
+            self.assertEqual(self.run_transfer(drops_on_middle), 1)
+        self.assertEqual(attempted, names[:2])
+        self.assertEqual([p.name for p in (self.private / 'inbox').iterdir()], [names[0]])
+        receipt = json.loads(self.receipts()[0].read_text())
+        self.assertEqual([p['phone_path'] for p in receipt['photos']], [names[0]])
+        self.assertEqual([p['phone_path'] for p in receipt['failed']], names[1:])
 
 
 if __name__ == '__main__':
