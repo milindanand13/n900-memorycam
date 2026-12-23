@@ -70,3 +70,7 @@ Milind defined three parts: the daily pair, the private owner desk, and a public
 - 12 video-frame pairs: the N900 scored higher in 11 and shared the match in 1. Weak evidence: a video frame is not a photo.
 - Side finding: every match came from the larger personal library, never the curated 205-photo archive, and some were only days old.
 - Limits: small sample (11 N900 photos, pairs share photos), one model, matches not judged by eye.
+
+## December 23: one failed copy no longer stops the transfer
+
+- `scripts/transfer_photos.py` records a failed photo in the receipt (`failed`), carries on with the rest and exits 1. Checked offline with the middle photo of three failing; not tried with the phone.
