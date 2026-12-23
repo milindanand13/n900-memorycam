@@ -352,40 +352,55 @@ def main(argv=None):
         pending = [(source, checksum) for source, checksum in sources if checksum not in local_by_checksum]
         print("{} already present; {} to copy.".format(len(sources) - len(pending), len(pending)), flush=True)
         date_warnings = []
+        failed = []
+        lost = False
         for source, expected in sources:
-            if expected in local_by_checksum:
-                destination = local_by_checksum[expected]
-                status = "already_present"
-            else:
-                target_folder = photo_library.photo_directory(inbox, source) if organized else inbox
-                fd, part_name = tempfile.mkstemp(prefix=".n900-batch-", suffix=".part", dir=str(target_folder))
-                part = Path(part_name)
-                try:
-                    with os.fdopen(fd, "wb") as target:
-                        subprocess.run(
-                            ssh + ["cat " + shlex.quote(remote_root + "/" + source)],
-                            stdout=target, check=True, timeout=300,
-                        )
-                    if md5_file(part) != expected:
-                        raise ValueError("Checksum mismatch for {}. No final photo saved.".format(source))
-                    if not has_image_header(part, source):
-                        raise ValueError("Unexpected image contents for {}. No final photo saved.".format(source))
-                    destination, status = publish_verified(part, target_folder, PurePosixPath(source).name, expected)
-                    local_by_checksum[expected] = destination
-                    print("Verified: {} ({} bytes)".format(destination.name, destination.stat().st_size), flush=True)
-                    if organized and target_folder.name == "Date-unverified":
-                        date_warnings.append(destination.name)
-                finally:
-                    if part.exists():
-                        part.unlink()
-            receipt["photos"].append({
-                "phone_path": source,
-                "local_path": str(destination.resolve()) if library else str(Path("private") / destination.relative_to(PRIVATE.resolve())),
-                "md5": expected,
-                "bytes": destination.stat().st_size,
-                "status": status,
-            })
-        receipt["complete"] = True
+            if lost and expected not in local_by_checksum:
+                failed.append({"phone_path": source, "md5": expected, "error": "not attempted: phone connection lost"})
+                continue
+            try:
+                if expected in local_by_checksum:
+                    destination = local_by_checksum[expected]
+                    status = "already_present"
+                else:
+                    target_folder = photo_library.photo_directory(inbox, source) if organized else inbox
+                    fd, part_name = tempfile.mkstemp(prefix=".n900-batch-", suffix=".part", dir=str(target_folder))
+                    part = Path(part_name)
+                    try:
+                        with os.fdopen(fd, "wb") as target:
+                            subprocess.run(
+                                ssh + ["cat " + shlex.quote(remote_root + "/" + source)],
+                                stdout=target, check=True, timeout=300,
+                            )
+                        if md5_file(part) != expected:
+                            raise ValueError("Checksum mismatch for {}. No final photo saved.".format(source))
+                        if not has_image_header(part, source):
+                            raise ValueError("Unexpected image contents for {}. No final photo saved.".format(source))
+                        destination, status = publish_verified(part, target_folder, PurePosixPath(source).name, expected)
+                        local_by_checksum[expected] = destination
+                        print("Verified: {} ({} bytes)".format(destination.name, destination.stat().st_size), flush=True)
+                        if organized and target_folder.name == "Date-unverified":
+                            date_warnings.append(destination.name)
+                    finally:
+                        if part.exists():
+                            part.unlink()
+                receipt["photos"].append({
+                    "phone_path": source,
+                    "local_path": str(destination.resolve()) if library else str(Path("private") / destination.relative_to(PRIVATE.resolve())),
+                    "md5": expected,
+                    "bytes": destination.stat().st_size,
+                    "status": status,
+                })
+            except (OSError, ValueError, subprocess.SubprocessError) as error:
+                failed.append({"phone_path": source, "md5": expected, "error": str(error)})
+                print("Failed: {}: {}".format(source, error), file=sys.stderr)
+                # 255 is ssh's own failure; every further copy would only wait for the same timeout.
+                lost = isinstance(error, subprocess.TimeoutExpired) or getattr(error, "returncode", None) == 255
+        receipt["complete"] = not failed
+        if failed:
+            receipt["failed"] = failed
+            print("{} photo(s) could not be copied; the next run will try them again.".format(len(failed)),
+                  file=sys.stderr)
         if date_warnings:
             receipt["date_warnings"] = date_warnings
             message = "{} new photo(s) have a camera date that cannot be trusted ({}). The phone clock may have reset: check its date, then add real dates to photo_library.CLOCK_FIXES.".format(

@@ -1,5 +1,5 @@
 """Offline checks for scripts/transfer_photos.py. No phone, SSH or real photos needed."""
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 import hashlib
 from datetime import date, timedelta
 import io
@@ -289,6 +289,44 @@ class RunChecks(unittest.TestCase):
         inbox = self.private / 'inbox'
         self.assertEqual(list(inbox.iterdir()), [])
         self.assertFalse(json.loads(self.receipts()[0].read_text())['complete'])
+
+    def test_one_failed_copy_does_not_stop_later_photos(self):
+        names = ['20261023_001.jpg', '20261023_002.jpg', '20261023_003.jpg']
+        phone = FakePhone({name: JPEG + name.encode() for name in names})
+
+        def middle_fails(argv, **kwargs):
+            if 'stdout' in kwargs and names[1] in argv[-1]:
+                kwargs['stdout'].write(JPEG)  # partial download, then `cat` fails on the phone
+                raise subprocess.CalledProcessError(1, argv)
+            return phone(argv, **kwargs)
+
+        with redirect_stderr(io.StringIO()):
+            self.assertEqual(self.run_transfer(middle_fails), 1)
+        self.assertEqual(sorted(p.name for p in (self.private / 'inbox').iterdir()), [names[0], names[2]])
+        receipt = json.loads(self.receipts()[0].read_text())
+        self.assertFalse(receipt['complete'])
+        self.assertEqual([p['phone_path'] for p in receipt['photos']], [names[0], names[2]])
+        self.assertEqual([p['phone_path'] for p in receipt['failed']], [names[1]])
+
+    def test_lost_connection_stops_further_copies(self):
+        names = ['20261023_001.jpg', '20261023_002.jpg', '20261023_003.jpg']
+        phone = FakePhone({name: JPEG + name.encode() for name in names})
+        attempted = []
+
+        def drops_on_middle(argv, **kwargs):
+            if 'stdout' in kwargs:
+                attempted.append(argv[-1].split('/')[-1].strip("'"))
+                if names[1] in argv[-1]:
+                    raise subprocess.CalledProcessError(255, argv)
+            return phone(argv, **kwargs)
+
+        with redirect_stderr(io.StringIO()):
+            self.assertEqual(self.run_transfer(drops_on_middle), 1)
+        self.assertEqual(attempted, names[:2])
+        self.assertEqual([p.name for p in (self.private / 'inbox').iterdir()], [names[0]])
+        receipt = json.loads(self.receipts()[0].read_text())
+        self.assertEqual([p['phone_path'] for p in receipt['photos']], [names[0]])
+        self.assertEqual([p['phone_path'] for p in receipt['failed']], names[1:])
 
 
 if __name__ == '__main__':

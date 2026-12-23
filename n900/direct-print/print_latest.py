@@ -169,7 +169,10 @@ def main(argv):
         h = len(data) // 72  # about image height in dots
         time.sleep(4 + h / 100.0)  # keep the connection open until the printer is done
         s.close()
-        open(STAMP, "w").write(str(time.time() + 5))
+        try:
+            open(STAMP, "w").write(str(time.time() + 5))
+        except IOError:  # the slip is already printed; do not report it as failed
+            pass
         say("Memorycam: printed")
     except Exception:
         say("Memorycam: print failed")
