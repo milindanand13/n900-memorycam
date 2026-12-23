@@ -71,6 +71,7 @@ Milind defined three parts: the daily pair, the private owner desk, and a public
 - Side finding: every match came from the larger personal library, never the curated 205-photo archive, and some were only days old.
 - Limits: small sample (11 N900 photos, pairs share photos), one model, matches not judged by eye.
 
-## December 23: one failed copy no longer stops the transfer
+## December 23: two error-handling fixes
 
 - `scripts/transfer_photos.py` records a failed photo in the receipt (`failed`), carries on with the rest and exits 1. Checked offline with the middle photo of three failing; not tried with the phone.
+- `n900/direct-print/print_latest.py` no longer reports "print failed" when only the last-print time file cannot be written after a print. Not tried on the phone.
